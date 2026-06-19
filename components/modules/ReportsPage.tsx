@@ -1,0 +1,19 @@
+'use client';
+import { useMemo, useState } from 'react';
+import { format } from 'date-fns';
+import { Download, Printer } from 'lucide-react';
+import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { useTransactions } from '@/hooks/useFinance';
+import { Button, Card, EmptyState, Input, LoadingState } from '@/components/ui';
+import { DEFAULT_CATEGORIES } from '@/types/finance';
+import { formatCurrency } from '@/lib/utils';
+export function ReportsPage(){
+ const store=useTransactions(),[month,setMonth]=useState(format(new Date(),'yyyy-MM')),[view,setView]=useState<'expense'|'income'>('expense');
+ const grouped=useMemo(()=>{const rows=store.data.filter(i=>i.type===view&&i.date.startsWith(month)),total=rows.reduce((s,i)=>s+Number(i.amount),0),values=rows.reduce<Record<string,number>>((a,i)=>({...a,[i.category]:(a[i.category]??0)+Number(i.amount)}),{});return Object.entries(values).map(([category,value])=>{const info=DEFAULT_CATEGORIES.find(c=>c.id===category);return{name:info?.name??category,value,color:info?.color??'#7B7167',percentage:total?value/total*100:0}}).sort((a,b)=>b.value-a.value)},[month,store.data,view]);
+ const responsible=useMemo(()=>Object.entries(store.data.filter(i=>i.type==='expense'&&i.date.startsWith(month)&&i.responsible).reduce<Record<string,number>>((a,i)=>({...a,[String(i.responsible)]:(a[String(i.responsible)]??0)+Number(i.amount)}),{})).sort(([,a],[,b])=>b-a),[month,store.data]);
+ function csv(){const content=['Categoria,Valor,Percentual',...grouped.map(i=>`${i.name},${i.value.toFixed(2)},${i.percentage.toFixed(2)}%`)].join('\n'),link=document.createElement('a');link.href=URL.createObjectURL(new Blob([`\uFEFF${content}`],{type:'text/csv'}));link.download=`relatorio-${view}-${month}.csv`;link.click()}
+ if(store.loading)return <LoadingState/>;const total=grouped.reduce((s,i)=>s+i.value,0);
+ return <div className="space-y-6"><div className="flex flex-wrap justify-between gap-4"><div><p className="text-sm font-medium text-primary">Entenda seus padrões</p><h1 className="text-3xl font-semibold">Relatórios</h1></div><div className="flex gap-2 no-print"><Button variant="secondary" onClick={csv}><Download size={18}/>CSV</Button><Button onClick={()=>window.print()}><Printer size={18}/>Imprimir / PDF</Button></div></div><div className="flex flex-wrap gap-2 no-print"><Input className="max-w-xs" type="month" value={month} onChange={e=>setMonth(e.target.value)}/><button onClick={()=>setView('expense')} className={`rounded-xl px-4 py-2 ${view==='expense'?'bg-danger text-white':'border bg-white'}`}>Despesas</button><button onClick={()=>setView('income')} className={`rounded-xl px-4 py-2 ${view==='income'?'bg-primary text-white':'border bg-white'}`}>Receitas</button></div>
+ {grouped.length?<div className="grid gap-6 lg:grid-cols-2"><Card><h2 className="font-semibold">{view==='expense'?'Despesas':'Receitas'} por categoria</h2><p className="text-sm">Total: {formatCurrency(total)}</p><div className="h-80"><ResponsiveContainer><PieChart><Pie data={grouped} dataKey="value" nameKey="name" innerRadius={62} outerRadius={105}>{grouped.map(i=><Cell key={i.name} fill={i.color}/>)}</Pie><Tooltip formatter={(v:number)=>formatCurrency(v)}/><Legend/></PieChart></ResponsiveContainer></div></Card><Card><h2 className="mb-4 font-semibold">Detalhamento</h2>{grouped.map(i=><div key={i.name} className="flex justify-between border-b py-3"><span>{i.name}</span><strong>{formatCurrency(i.value)} · {i.percentage.toFixed(1)}%</strong></div>)}</Card></div>:<Card><EmptyState title={`Sem ${view==='expense'?'despesas':'receitas'} neste mês`}/></Card>}
+ {view==='expense'&&responsible.length>0&&<Card><h2 className="mb-4 font-semibold">Por responsável</h2>{responsible.map(([name,value])=><div key={name} className="flex justify-between border-b py-3"><span>{name}</span><strong>{formatCurrency(value)}</strong></div>)}</Card>}</div>
+}

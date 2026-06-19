@@ -1,0 +1,31 @@
+'use client';
+import { useState } from 'react';
+import { ArrowRightLeft, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useAccounts } from '@/hooks/useFinance';
+import { useTable } from '@/hooks/useTable';
+import { createBrowserClient } from '@/lib/supabase/client';
+import { useToast } from '@/components/providers/ToastProvider';
+import { Button, Card, EmptyState, Input, Label, LoadingState, Select } from '@/components/ui';
+import { Modal } from '@/components/shared/Modal';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { formatCurrency, formatShortDate } from '@/lib/utils';
+
+type Transfer={id:string;user_id:string;from_account_id:string;to_account_id:string;amount:number;date:string;note:string|null;[key:string]:unknown};
+export function AccountsPage(){
+ const accounts=useAccounts(),transfers=useTable<Transfer>('account_transfers','date'),toast=useToast();
+ const [mode,setMode]=useState<'account'|'transfer'|null>(null),[saving,setSaving]=useState(false),[del,setDel]=useState<string|null>(null);
+ const [editing,setEditing]=useState<(typeof accounts.data)[number]|null>(null);
+ const blank={name:'',institution:'',balance:'0',kind:'checking',color:'#2F8F6B',icon:'🏦'};
+ const [account,setAccount]=useState(blank),[transfer,setTransfer]=useState({from:'',to:'',amount:'',note:''});
+ async function saveAccount(e:React.FormEvent){e.preventDefault();setSaving(true);const payload={...account,kind:account.kind as 'checking'|'savings'|'cash'|'wallet'|'investment',balance:Number(account.balance)};if(editing)await accounts.update(editing.id,payload);else await accounts.create(payload as never);setSaving(false);setMode(null);setEditing(null)}
+ async function saveTransfer(e:React.FormEvent){e.preventDefault();if(transfer.from===transfer.to){toast('Escolha contas diferentes.','error');return}setSaving(true);const result=await createBrowserClient()?.rpc('transfer_between_accounts',{p_from:transfer.from,p_to:transfer.to,p_amount:Number(transfer.amount),p_note:transfer.note||null});if(result?.error)toast(result.error.message,'error');else{toast('Transferência realizada.');await Promise.all([accounts.refresh(),transfers.refresh()]);setMode(null)}setSaving(false)}
+ if(accounts.loading||transfers.loading)return <LoadingState/>;const name=(id:string)=>accounts.data.find(a=>a.id===id)?.name??'Conta';
+ return <div className="space-y-6"><div className="flex flex-wrap justify-between gap-4"><div><p className="text-sm font-medium text-primary">Seu dinheiro por lugar</p><h1 className="text-3xl font-semibold">Contas</h1></div><div className="flex gap-2"><Button variant="secondary" onClick={()=>setMode('transfer')}><ArrowRightLeft size={18}/>Transferir</Button><Button onClick={()=>{setEditing(null);setAccount(blank);setMode('account')}}><Plus size={18}/>Nova conta</Button></div></div>
+ <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{accounts.data.map(a=><Card key={a.id} style={{borderTop:`4px solid ${a.color}`}}><div className="flex justify-between"><div><p className="text-2xl">{a.icon||'🏦'}</p><h2 className="mt-2 font-semibold">{a.name}</h2><p className="text-sm text-gray-500">{a.institution}</p></div><div><button onClick={()=>{setEditing(a);setAccount({name:a.name,institution:a.institution??'',balance:String(a.balance),kind:a.kind,color:a.color,icon:a.icon??'🏦'});setMode('account')}} className="p-2" aria-label="Editar conta"><Pencil size={17}/></button><button onClick={()=>setDel(a.id)} className="p-2 text-danger" aria-label="Excluir conta"><Trash2 size={17}/></button></div></div><p className="mt-5 text-2xl font-semibold">{formatCurrency(a.balance)}</p></Card>)}</div>
+ {!accounts.data.length&&<Card><EmptyState title="Nenhuma conta cadastrada"/></Card>}
+ <Card><h2 className="mb-4 font-semibold">Histórico de transferências</h2><div className="divide-y">{transfers.data.map(t=><div key={t.id} className="flex justify-between py-3 text-sm"><span>{name(t.from_account_id)} → {name(t.to_account_id)}<small className="block text-gray-400">{formatShortDate(t.date)}</small></span><strong>{formatCurrency(t.amount)}</strong></div>)}</div>{!transfers.data.length&&<EmptyState title="Sem transferências"/>}</Card>
+ <Modal open={mode==='account'} title={editing?'Editar conta':'Nova conta'} onClose={()=>{setMode(null);setEditing(null)}}><form onSubmit={saveAccount} className="space-y-3"><div><Label>Nome</Label><Input required value={account.name} onChange={e=>setAccount({...account,name:e.target.value})}/></div><div><Label>Instituição</Label><Input value={account.institution} onChange={e=>setAccount({...account,institution:e.target.value})}/></div><div><Label>Saldo</Label><Input required type="number" step=".01" value={account.balance} onChange={e=>setAccount({...account,balance:e.target.value})}/></div><div><Label>Tipo</Label><Select value={account.kind} onChange={e=>setAccount({...account,kind:e.target.value})}><option value="checking">Corrente</option><option value="savings">Poupança</option><option value="cash">Dinheiro</option><option value="wallet">Carteira</option><option value="investment">Investimento</option></Select></div><Button className="w-full" disabled={saving}>{saving?'Salvando...':'Salvar'}</Button></form></Modal>
+ <Modal open={mode==='transfer'} title="Transferir entre contas" onClose={()=>setMode(null)}><form onSubmit={saveTransfer} className="space-y-3"><div><Label>Origem</Label><Select required value={transfer.from} onChange={e=>setTransfer({...transfer,from:e.target.value})}><option value="">Selecione</option>{accounts.data.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</Select></div><div><Label>Destino</Label><Select required value={transfer.to} onChange={e=>setTransfer({...transfer,to:e.target.value})}><option value="">Selecione</option>{accounts.data.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</Select></div><div><Label>Valor</Label><Input required type="number" min=".01" step=".01" value={transfer.amount} onChange={e=>setTransfer({...transfer,amount:e.target.value})}/></div><Button className="w-full" disabled={saving}>{saving?'Transferindo...':'Transferir'}</Button></form></Modal>
+ <ConfirmDialog open={Boolean(del)} title="Excluir conta?" danger confirmLabel="Excluir" onCancel={()=>setDel(null)} onConfirm={async()=>{if(del)await accounts.remove(del);setDel(null)}}/>
+ </div>
+}

@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --color-primary: #2F8F6B;
+  --color-danger: #E96C5F;
+  --color-warning: #F5B84B;
+  --color-info: #7DB7D9;
+}
+
+* { box-sizing: border-box; }
+html { background: #f5f7f6; }
+body { margin: 0; color: #17201c; background: #f5f7f6; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+
+html.dark,
+html.dark body,
+html.dark main {
+  color: #e7ece9;
+  background: #111714;
+}
+
+html.dark .dark-surface,
+html.dark section,
+html.dark header,
+html.dark nav {
+  color: #e7ece9;
+  background-color: #19211d;
+  border-color: #2d3832;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: #e7ece9;
+  background-color: #111714;
+  border-color: #36423c;
+}
+
+html.dark .bg-white {
+  background-color: #19211d;
+}
+
+html.dark .bg-\[\#f5f7f6\],
+html.dark .bg-\[\#f7f9f8\] {
+  background-color: #111714;
+}
+
+html.dark .text-gray-800,
+html.dark .text-gray-700 {
+  color: #e7ece9;
+}
+
+@media print {
+  aside, nav, header, button, .no-print { display: none !important; }
+  main { margin: 0 !important; padding: 0 !important; }
+  body { background: white; }
+}
