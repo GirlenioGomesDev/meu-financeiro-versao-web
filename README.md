@@ -18,7 +18,7 @@ Aplicação web de gestão financeira pessoal, multiusuário e em português bra
    - `supabase/migrations/003_admin.sql`
    - `supabase/migrations/004_v2.sql`
    - `supabase/migrations/005_v3.sql`
-3. Copie `.env.local.example` para `.env.local` e informe a URL e a chave anônima do projeto.
+3. Copie `.env.local.example` para `.env.local` e informe a URL e a chave publicável do projeto.
 4. Instale e rode:
 
 ```bash
@@ -44,7 +44,7 @@ O administrador verá o item **Administração** e poderá abrir qualquer conta 
 
 1. Publique este diretório em um repositório GitHub.
 2. Importe o repositório na Vercel.
-3. Adicione `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` nas variáveis do projeto.
+3. Adicione `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` nas variáveis do projeto.
 4. Em Supabase → Authentication → URL Configuration, adicione a URL da Vercel em **Site URL** e **Redirect URLs**.
 5. Faça o deploy.
 
